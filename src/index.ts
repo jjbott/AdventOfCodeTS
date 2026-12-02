@@ -1,5 +1,12 @@
-import { runA, runB } from './2025/day1';
+//import { runA, runB } from './2026/day1';
 
-runB().catch((err) => {
+const day = process.argv[2];
+const method = process.argv[3];
+
+import(`./2026/${day}.ts`)
+.then((module) => {
+    module[method]();
+})
+.catch((err) => {
     console.error(err);
 });
