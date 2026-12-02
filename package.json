@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "lint": "eslint",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "tsx ./src/index.ts"
   },
   "keywords": [],
   "author": "",
@@ -14,6 +16,7 @@
     "@types/node": "^24.19.4",
     "eslint": "^9.39.1",
     "eslint-config-prettier": "^10.1.9",
+    "jiti": "^2.7.0",
     "neostandard": "^0.14.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
