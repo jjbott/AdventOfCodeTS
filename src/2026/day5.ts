@@ -1,4 +1,3 @@
-/* eslint-disable no-cond-assign */
 import fs from 'node:fs/promises';
 
 interface Button {
