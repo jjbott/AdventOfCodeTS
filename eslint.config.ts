@@ -8,8 +8,12 @@ export default defineConfig([
         files: ['**/*.{js,mjs,cjs,ts,mts,cts}']
     },
     {
-        // Leave old years alone
-        ignores: ['**/2025/**']
+        
+        ignores: [
+            // Leave old years alone
+            '**/2025/**',
+            'dist/'
+        ]
     },
     neostandard({ ts: true }),
     tseslint.configs.recommendedTypeChecked,
