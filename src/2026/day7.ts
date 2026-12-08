@@ -58,9 +58,6 @@ export async function runA(): Promise<void> {
     let iteration = 0;
     while (iteration < 1000) {
         for (const rule of Object.values(unknown)) {
-            if (rule.id === 'WTW') {
-                const g = 56;
-            }
 
             if ('pos' in rule) {
                 known[rule.id] = { rule, pos: rule.pos };
@@ -81,129 +78,15 @@ export async function runA(): Promise<void> {
                 };
                 delete unknown[rule.id];
             }
-            // part 2 rules
-            // Between rules, one known and the other is an offset to us.
-            else if (
-                'idB' in rule &&
-                (known[rule.idA] || known[rule.idB]) &&
-                (unknown[rule.idA] ?? unknown[rule.idB]) &&
-                'offset' in (unknown[rule.idA] ?? unknown[rule.idB]) &&
-                ((unknown[rule.idA] ?? unknown[rule.idB]) as Offset).idA === rule.id
-            ) {
-                const offsetRule = (unknown[rule.idA] ?? unknown[rule.idB]) as Offset;
-                const anchorRule = known[rule.idA] ?? known[rule.idB];
-
-                // we know the offset pos then, its double its offset from the anchor.
-                known[offsetRule.id] = {
-                    rule,
-                    pos: {
-                        x: known[anchorRule.rule.id].pos.x - offsetRule.offset.x * 2,
-                        y: known[anchorRule.rule.id].pos.y - offsetRule.offset.y * 2
-                    }
-                };
-                delete unknown[offsetRule.id];
-            }
-            // Between rules, both unknown and one is an offset. Convert us to an offset as well
-            else if (
-                // we're a between
-                'idB' in rule &&
-                // Both are unknown
-                unknown[rule.idA] &&
-                unknown[rule.idB] &&
-                // One is an offset
-                ('offset' in unknown[rule.idA] || 'offset' in unknown[rule.idB]) &&
-                // One is not an offset
-                (!('offset' in unknown[rule.idA]) || !('offset' in unknown[rule.idB]))
-            ) {
-                const offsetRule = ('offset' in unknown[rule.idA] ? unknown[rule.idA] : unknown[rule.idB]) as Offset;
-                if (offsetRule.idA === rule.id) {
-                    // Convert this rule to an offset
-                    const otherRuleId = offsetRule.id === rule.idA ? rule.idB : rule.idA;
-
-                    unknown[rule.id] = {
-                        id: rule.id,
-                        offset: offsetRule.offset,
-                        idA: otherRuleId
-                    };
-                }
-            }
         }
 
-        if (known['X']) {
+        if (known['SHOVEL']) {
             console.log(`${known['SHOVEL'].pos.x},${known['SHOVEL'].pos.y}`);
             return;
         }
 
         iteration++;
     }
-
-    const seen = new Set<string>();
-    const queue: Rule[] = [unknown.X];
-    while (queue.length > 0) {
-        const c = queue.shift()!;
-
-        if (seen.has(c.id)) {
-            continue;
-        }
-
-        seen.add(c.id);
-
-        if ('idA' in c) {
-            if (unknown[c.idA]) {
-                console.log(`${c.id} -> ${c.idA}`);
-                queue.push(unknown[c.idA]);
-            } else if (known[c.idA]) {
-                console.log(`${c.id} -> !${c.idA}`);
-                queue.push(known[c.idA].rule);
-            } else {
-                console.log(`${c.id} -> ?${c.idA}`);
-
-                const r = Object.values(rules).filter(
-                    (r) => ('idA' in r && r.idA === c.idA) || ('idB' in r && r.idB === c.idA)
-                );
-                for (const rule of r) {
-                    queue.push(rule);
-                }
-            }
-        }
-        if ('idB' in c) {
-            if (unknown[c.idB]) {
-                console.log(`${c.id} -> ${c.idB}`);
-                queue.push(unknown[c.idB]);
-            } else if (known[c.idB]) {
-                console.log(`${c.id} -> !${c.idB}`);
-                queue.push(known[c.idB].rule);
-            } else {
-                console.log(`${c.id} -> ?${c.idB}`);
-
-                const r = Object.values(rules).filter(
-                    (r) => ('idA' in r && r.idA === c.idB) || ('idB' in r && r.idB === c.idB)
-                );
-                for (const rule of r) {
-                    queue.push(rule);
-                }
-            }
-        }
-    }
-
-    /*
-    const p = [];
-    for(const f of Object.values(known)) {
-        if ( 'idA' in f.rule ) {
-            p.push(f.pos);
-            p.push(known[f.rule.idA].pos);
-        }
-        if ( 'idB' in f.rule ) {
-            p.push(f.pos);
-            p.push(known[f.rule.idB].pos);
-        }
-    }
-
-    const s = '[' + p.map(c => `(${c.x},${c.y})`).join(',') + ']';
-    console.log(s);
-    */
-
-    const g = 56;
 }
 
 type Rule2 = { line: string } & (At | Between | Offset);
@@ -213,6 +96,9 @@ interface Found2 {
     pos: Coord;
 }
 
+// This never worked. I switched to using z3, which eventually worked
+// Sounds like there are more special cases I could have added to fix it. 
+// Still crazy debugging code in here, and bad rabbit holes.
 export async function runB(): Promise<void> {
     const lines = (await fs.readFile('./src/2026/inputs/day7.txt', 'utf-8')).split('\r\n').map((l) => l.trim());
     const rules = lines.map((l) => ({ ...parseLine(l), line: l }));
@@ -319,7 +205,6 @@ export async function runB(): Promise<void> {
                         // ... and we're a 'between' with an 2 unknown targets.
                         // Cant do anything about it for now.
                     } else {
-                        const g = 56;
                         kv[1]!.splice(i, 1);
                         --i;
                     }
@@ -354,7 +239,6 @@ export async function runB(): Promise<void> {
                     const unknownRules = rules.filter(r => r.id === knownRule.rule.id);
                     const offsetToUs = unknownRules?.filter((r) => 'offset' in r && r.idA === rule.id) ?? [];
                     if (offsetToUs.length === 1) {
-                        const g = 56;
                         const offsetRule = offsetToUs[0] as Offset;
                         const anchor = (known[rule.idA] ?? known[rule.idB]).pos;
 
@@ -365,7 +249,6 @@ export async function runB(): Promise<void> {
                                 y: anchor.y - offsetRule.offset.y * 2
                             }
                         };
-                        //delete unknown[offsetRule.id];
                     }
                 }
             }
@@ -449,7 +332,6 @@ export async function runB(): Promise<void> {
 
     console.log(Object.keys(known).length);
 
-    let graph = "";
     const seen = new Set<string>();
     const queue: Rule2[] = [unknown['X']![0]];
     const allIds = new Set<string>();
@@ -474,7 +356,6 @@ export async function runB(): Promise<void> {
         
         for (const id of ids) {
             allIds.add(id);
-            graph += `${c.id} -> ${id}\r\n`;
 
             const r = Object.values(rules).filter(
                 (r) => r.id === id || ('idA' in r && r.idA === id) || ('idB' in r && r.idB === id)
@@ -486,72 +367,6 @@ export async function runB(): Promise<void> {
             (r) => r.id === c.id || ('idA' in r && r.idA === c.id) || ('idB' in r && r.idB === c.id)
         );
         queue.push(...r);
-
-        /*
-        if ('idA' in c) {
-            if (unknown[c.idA]) {
-                console.log(`${c.id} -> ${c.idA}`);
-                queue.push(...unknown[c.idA]!);
-            } else if (known[c.idA]) {
-                console.log(`${c.id} -> !${c.idA}`);
-                queue.push(known[c.idA].rule);
-            } else {
-                console.log(`${c.id} -> ?${c.idA}`);
-
-                const r = Object.values(rules).filter(
-                    (r) => ('idA' in r && r.idA === c.idA) || ('idB' in r && r.idB === c.idA)
-                );
-                for (const rule of r) {
-                    queue.push(...unknown[rule.id]!);
-                }
-            }
-        }
-        if ('idB' in c) {
-            if (unknown[c.idB]) {
-                console.log(`${c.id} -> ${c.idB}`);
-                queue.push(...unknown[c.idB]!);
-            } else if (known[c.idB]) {
-                console.log(`${c.id} -> !${c.idB}`);
-                queue.push(known[c.idB].rule);
-            } else {
-                console.log(`${c.id} -> ?${c.idB}`);
-
-                const r = Object.values(rules).filter(
-                    (r) => ('idA' in r && r.idA === c.idB) || ('idB' in r && r.idB === c.idB)
-                );
-                for (const rule of r) {
-                    queue.push(...unknown[rule.id]!);
-                }
-            }
-        }
-            */
     }
 
-    for(const id of allIds) {
-        if ( known[id] ) {
-            graph += id + " [style=filled,color=lightgreen]\r\n"
-        }
-        else {
-            graph += id + " [style=filled,color=lightred]\r\n"
-        }
-    }
-
-
-    
-    const p = [];
-    for (const f of Object.values(known)) {
-        if ('idA' in f.rule) {
-            p.push(f.pos);
-            p.push(known[f.rule.idA].pos);
-        }
-        if ('idB' in f.rule) {
-            p.push(f.pos);
-            p.push(known[f.rule.idB].pos);
-        }
-    }
-
-    const s = '[' + p.map((c) => `(${c.x},${c.y})`).join(',') + ']';
-    console.log(s);
-
-    const g = 56;
 }

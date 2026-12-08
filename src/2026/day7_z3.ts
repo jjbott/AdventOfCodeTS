@@ -1,6 +1,21 @@
-/* eslint-disable @typescript-eslint/restrict-template-expressions */
-/* eslint-disable @typescript-eslint/no-base-to-string */
-import { Context, init, Solver, Bool, Expr, Arith } from 'z3-solver';
+/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+
+// Slightly cheated on this one.
+// Got a minimal problematic example from Reddit:
+// ```
+//     A is at 0,0
+//     D is at 2,0
+//     A is between B and C
+//     D is between B and E
+//     C is between D and E
+// ```
+// That failed here. Asked google why, it said "maybe you're using Int instead of Real". That fixed it.
+
+// Typescript hates this file, and I'm not sure why
+
+import { init, Arith, RatNum } from 'z3-solver';
 import fs from 'node:fs/promises';
 
 interface Coord {
@@ -27,11 +42,6 @@ interface Offset {
 
 type Rule = At | Between | Offset;
 
-interface Found {
-    rule: Rule;
-    pos: Coord;
-}
-
 function parseLine(line: string): Rule {
     let match: RegExpMatchArray | null;
     // BWG is at 15008,13926
@@ -56,69 +66,52 @@ export async function run() {
 
     const ruleIds = new Set<string>(rules.map((r) => r.id));
     for (const rule of rules) {
-        if ( 'idA' in rule) {
+        if ('idA' in rule) {
             ruleIds.add(rule.idA);
         }
-        if ( 'idB' in rule) {
+        if ('idB' in rule) {
             ruleIds.add(rule.idB);
         }
     }
 
     const { Context } = await init();
-    const ctx = new Context('main');
+    const ctx = Context('main');
     const solver = new ctx.Solver();
 
-    const constraints : Record<string, [Arith, Arith]> = {}
+    const constraints: Record<string, [Arith, Arith]> = {};
 
     for (const id of ruleIds) {
+        // Even z3 didn't find a unique solution at first because I used Int instead of Real.
+        // I _assume_ the integer math is causing it to pick bad midpoints sometimes,
+        // even though all positions are integers.
+        // Even removing the divide from the constraint didn't help - then it just hung
 
-        const x = ctx.Int.const(`${id}_x`);
-        const y = ctx.Int.const(`${id}_y`);
+        const x = ctx.Real.const(`${id}_x`);
+        const y = ctx.Real.const(`${id}_y`);
 
-        constraints[id] = [x,y];
+        constraints[id] = [x, y];
     }
 
     for (const rule of rules) {
         if ('pos' in rule) {
             solver.add(constraints[rule.id][0].eq(rule.pos.x));
             solver.add(constraints[rule.id][1].eq(rule.pos.y));
-        }
-        else if ('offset' in rule) {
-            solver.add(constraints[rule.id][0].eq(constraints[rule.idA][0].add(rule.offset.x) ));
-            solver.add(constraints[rule.id][1].eq(constraints[rule.idA][1].add(rule.offset.y) ));
-        }
-        else if ('idB' in rule) {
-            solver.add(constraints[rule.id][0].eq((constraints[rule.idA][0].add(constraints[rule.idB][0])).div(2) ));
-            solver.add(constraints[rule.id][1].eq((constraints[rule.idA][1].add(constraints[rule.idB][1])).div(2) ));
+        } else if ('offset' in rule) {
+            solver.add(constraints[rule.id][0].eq(constraints[rule.idA][0].add(rule.offset.x)));
+            solver.add(constraints[rule.id][1].eq(constraints[rule.idA][1].add(rule.offset.y)));
+        } else if ('idB' in rule) {
+            solver.add(constraints[rule.id][0].eq(constraints[rule.idA][0].add(constraints[rule.idB][0]).div(2)));
+            solver.add(constraints[rule.id][1].eq(constraints[rule.idA][1].add(constraints[rule.idB][1]).div(2)));
         }
     }
-
-    solver.add(constraints['X'][0].neq(14134));
 
     if ((await solver.check()) === 'sat') {
-        let model = solver.model();
-        //console.log(`${model.eval(constraints[`B`][0], true)}, ${model.eval(constraints[`B`][1], true)}`)
-        console.log(`${model.eval(constraints['SHOVEL'][0], true)}, ${model.eval(constraints['SHOVEL'][1], true)}`)
-        console.log(`${model.eval(constraints['X'][0])}, ${model.eval(constraints['X'][1])}`)
-        const g = 56;
-
-        do {
-            model = solver.model();
-            const x = Number( `${model.eval(constraints['X'][0])}`);
-            console.log(`${x}`);
-            solver.add(constraints['X'][0].neq(x));
-        } while ((await solver.check()) === 'sat')
+        const model = solver.model();
+        // console.log(`${model.eval(constraints[`B`][0], true)}, ${model.eval(constraints[`B`][1], true)}`)
+        // console.log(`${model.eval(constraints['SHOVEL'][0], true)}, ${model.eval(constraints['SHOVEL'][1], true)}`)
+        // console.log(`${model.eval(constraints['X'][0])}, ${model.eval(constraints['X'][1])}`)
+        // console.log(`${model.eval(constraints['B'][0]).asNumber()}, ${model.eval(constraints['B'][1]).asNumber()}`)
+        console.log(`${(model.eval(constraints['X'][0]) as RatNum).asNumber()}, ${(model.eval(constraints['X'][1]) as RatNum).asNumber()}`);
+        // console.log(`${model}`)
     }
-
-    /*
-    const grid : any[][] = Array.from({ length: width }, () => Array.from({ length: height }, () => null));
-
-    for (let r = 0; r < height; r++) {
-        for (let c = 0; c < width; c++) {
-            // Create a boolean variable for each cell in the grid
-            grid[c][r] = ctx.Bool.const(`cell_${c}_${r}`);
-        }
-    }
-    return { width, height, grid, solver, ctx };
-    */
 }
